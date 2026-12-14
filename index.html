@@ -6,24 +6,31 @@
 <title>Photo</title>
 <style>
   *{box-sizing:border-box;user-select:none}
-  body{margin:0;background:#000;overflow:hidden;display:flex;justify-content:center;align-items:center;height:100vh;font-family:sans-serif}
+  body{margin:0;background:#000;overflow:hidden;display:flex;justify-content:center;align-items:center;height:100vh;font-family:system-ui,sans-serif}
   #pic{max-width:100vw;max-height:100vh;object-fit:contain}
-  #game-box{display:none;position:fixed;inset:0;background:linear-gradient(#4facfe,#00f2fe)}
+  #game-box{display:none;position:fixed;inset:0;background:linear-gradient(#74b9ff,#dff9fb)}
   canvas{display:block}
-  #hud{position:absolute;top:15px;width:100%;display:flex;justify-content:space-between;padding:0 25px;font-size:22px;font-weight:900;color:#111;pointer-events:none}
-  #msg{position:absolute;top:38%;width:100%;text-align:center;font-size:34px;font-weight:900;color:#fff;text-shadow:0 3px 8px #000;pointer-events:none}
-  .btns{position:absolute;bottom:20px;width:100%;display:flex;justify-content:space-between;padding:0 25px}
-  button{width:115px;height:78px;font-size:18px;font-weight:900;border:3px solid rgba(255,255,255,.5);border-radius:18px;background:rgba(15,15,20,.75);color:#fff;touch-action:manipulation}
-  button:active{background:#ff5500}
+  #hud{position:absolute;top:14px;width:100%;display:flex;justify-content:space-between;align-items:center;padding:0 20px;font-size:20px;font-weight:900;color:#1e272e;pointer-events:none}
+  .pill{background:rgba(255,255,255,.75);padding:6px 14px;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+  #msg{position:absolute;top:34%;width:100%;text-align:center;font-size:32px;font-weight:900;color:#fff;text-shadow:0 3px 10px rgba(0,0,0,.7);pointer-events:none}
+  .btns{position:absolute;bottom:22px;width:100%;display:flex;justify-content:space-between;padding:0 24px}
+  button.ctrl{width:120px;height:80px;font-size:18px;font-weight:900;border:3px solid rgba(255,255,255,.7);border-radius:20px;background:rgba(30,39,46,.85);color:#fff;touch-action:manipulation;box-shadow:0 6px 15px rgba(0,0,0,.3)}
+  button.ctrl:active{background:#ff5e57;transform:scale(.95)}
 </style>
 </head>
 <body>
 <img id="pic" src="IMG_0362.jpeg" alt="">
 <div id="game-box">
-  <div id="hud"><div id="lvl">NIVEAU 1/5</div><div id="pct">0%</div></div>
+  <div id="hud">
+    <div class="pill" id="lvl">NIVEAU 1/6</div>
+    <div class="pill" id="pct">0%</div>
+  </div>
   <div id="msg"></div>
   <canvas id="c"></canvas>
-  <div class="btns"><button id="l">◀ FREIN</button><button id="r">GAZ ▶</button></div>
+  <div class="btns">
+    <button class="ctrl" id="l">◀ FREIN</button>
+    <button class="ctrl" id="r">GAZ ▶</button>
+  </div>
 </div>
 <script>
 let taps=0,timer=null,started=false;
@@ -38,48 +45,159 @@ function startDriveMad(){
   document.getElementById('game-box').style.display='block';
   const c=document.getElementById('c'),ctx=c.getContext('2d'),msg=document.getElementById('msg');
   c.width=innerWidth;c.height=innerHeight;
+
   let lvl=1,car={},keys={l:0,r:0},st='play',spin=0;
-  const lvls=[
-    {fin:2400,h:[[750,860],[1550,1680]],amp:45,f:.008},
-    {fin:2800,h:[[650,810],[1350,1520],[2050,2220]],amp:65,f:.01},
-    {fin:3200,h:[[600,800],[1400,1630],[2300,2550]],amp:85,f:.012},
-    {fin:3500,h:[[550,790],[1250,1500],[1950,2220],[2700,2980]],amp:95,f:.014},
-    {fin:4000,h:[[500,770],[1150,1450],[1850,2170],[2600,2930],[3300,3620]],amp:110,f:.015}
-  ];
-  function init(){car={x:120,y:200,vx:0,vy:0,a:0,va:0,g:0};st='play';msg.innerText='';document.getElementById('lvl').innerText=`NIVEAU ${lvl}/5`}
-  function gy(x){const cfg=lvls[lvl-1];if(x<300||x>cfg.fin-200)return 380;for(let[a,b]of cfg.h)if(x>a&&x<b)return 1200;return 380-Math.sin((x-300)*cfg.f)*cfg.amp-Math.cos(x*.022)*22}
-  const bind=(id,k)=>{const e=document.getElementById(id);e.ontouchstart=v=>{v.preventDefault();keys[k]=1};e.ontouchend=v=>{v.preventDefault();keys[k]=0};e.onmousedown=()=>keys[k]=1;e.onmouseup=()=>keys[k]=0};
+
+  function ground(x,l){
+    if(x<350)return 400;
+    if(l===1){
+      if(x>2200)return 400;
+      if(x>1150&&x<1270)return 999;
+      return 400-Math.sin((x-350)*.007)*45;
+    }
+    if(l===2){
+      if(x>2500)return 400;
+      if(x>900&&x<1050)return 999;
+      if(x>1700&&x<1860)return 999;
+      return 400-Math.sin((x-350)*.009)*60;
+    }
+    if(l===3){
+      if(x>2600)return 400;
+      if(x<1400)return 400-Math.floor((x-350)/160)*22;
+      return 250+Math.floor((x-1400)/160)*22;
+    }
+    if(l===4){
+      if(x>2700)return 400;
+      if(x>800&&x<1350)return 400+Math.sin((x-800)/550*Math.PI)*38;
+      if(x>1650&&x<2200)return 400+Math.sin((x-1650)/550*Math.PI)*45;
+      return 400;
+    }
+    if(l===5){
+      if(x>3000)return 400;
+      if(x>2100&&x<2320)return 999;
+      return 400-Math.abs(Math.sin((x-350)*.012))*55;
+    }
+    if(x>3300)return 400;
+    if(x>1100&&x<1340)return 999;
+    if(x>1800&&x<2450)return 400+Math.sin((x-1800)/650*Math.PI)*50;
+    return 400-Math.sin((x-350)*.008)*70;
+  }
+
+  const fins=[2350,2650,2750,2850,3150,3450];
+
+  function init(){
+    car={x:150,y:340,vx:0,vy:0,a:0,va:0,g:0};
+    st='play';msg.innerText='';
+    document.getElementById('lvl').innerText=`NIVEAU ${lvl}/6`;
+  }
+
+  const bind=(id,k)=>{
+    const e=document.getElementById(id);
+    e.ontouchstart=v=>{v.preventDefault();keys[k]=1};
+    e.ontouchend=v=>{v.preventDefault();keys[k]=0};
+    e.onmousedown=()=>keys[k]=1;
+    e.onmouseup=()=>keys[k]=0;
+  };
   bind('l','l');bind('r','r');
   onkeydown=e=>{if(e.key==='ArrowRight'||e.key==='d')keys.r=1;if(e.key==='ArrowLeft'||e.key==='a'||e.key==='q')keys.l=1};
   onkeyup=e=>{if(e.key==='ArrowRight'||e.key==='d')keys.r=0;if(e.key==='ArrowLeft'||e.key==='a'||e.key==='q')keys.l=0};
+
   function loop(){
-    const cfg=lvls[lvl-1];
+    const fin=fins[lvl-1];
     if(st==='play'){
-      if(keys.r){car.vx+=car.g?.52:.12;car.va-=car.g?.004:.008;spin+=.35}
-      if(keys.l){car.vx-=car.g?.42:.12;car.va+=car.g?.004:.008;spin-=.25}
-      car.vx*=.965;car.vy+=.48;car.x+=car.vx;car.y+=car.vy;car.a+=car.va;car.va*=.9;
-      const y=gy(car.x);
-      if(car.y>=y-26&&car.y<=y+35){
-        car.y=y-26;car.vy=0;car.g=1;
-        const sl=Math.atan2(gy(car.x+12)-gy(car.x-12),24);
-        if(Math.abs(car.a-sl)>1.65){st='crash';msg.innerText='VOITURE RETOURNÉE !';setTimeout(init,1400)}
-        else{car.a+=(sl-car.a)*.28;car.va=0}
-      }else car.g=0;
-      if(car.y>680){st='crash';msg.innerText='TOMBÉ DANS LE VIDE !';setTimeout(init,1400)}
-      else if(car.x>=cfg.fin){st='win';if(lvl<5){msg.innerText=`NIVEAU ${lvl} TERMINÉ !`;lvl++;setTimeout(init,1500)}else{msg.innerText='BRAVO ! 5 NIVEAUX FINIS !';lvl=1;setTimeout(init,2500)}}
-      document.getElementById('pct').innerText=Math.max(0,Math.min(100,Math.floor((car.x-120)/(cfg.fin-120)*100)))+'%';
+      if(keys.r){
+        if(car.g){car.vx+=.48;car.va-=.0025}
+        else{car.va-=.0055}
+        spin+=.35;
+      }
+      if(keys.l){
+        if(car.g){car.vx-=.40;car.va+=.0025}
+        else{car.va+=.0055}
+        spin-=.25;
+      }
+      car.vx*=.97;
+      car.vy+=.44;
+      car.x+=car.vx;
+      car.y+=car.vy;
+      car.a+=car.va;
+      car.va*=.91;
+
+      const rx=car.x-Math.cos(car.a)*24, fx=car.x+Math.cos(car.a)*24;
+      const gry=ground(rx,lvl), gfy=ground(fx,lvl);
+      const minG=Math.min(gry,gfy);
+
+      if(car.y>=minG-28&&car.y<=minG+35){
+        car.y=minG-28;
+        car.vy=0;
+        car.g=1;
+        if(gry<900&&gfy<900){
+          const targetA=Math.atan2(gfy-gry,48);
+          if(Math.abs(car.a-targetA)>1.55){
+            st='crash';msg.innerText='CRASH !';setTimeout(init,1100);
+          }else{
+            car.a+=(targetA-car.a)*.22;
+            car.va=0;
+          }
+        }
+      }else{
+        car.g=0;
+      }
+
+      if(car.y>650){st='crash';msg.innerText='TOMBÉ !';setTimeout(init,1100)}
+      else if(car.x>=fin){
+        st='win';
+        if(lvl<6){msg.innerText=`NIVEAU ${lvl} RÉUSSI !`;lvl++;setTimeout(init,1200)}
+        else{msg.innerText='VICTOIRE TOTALE (6/6) !';lvl=1;setTimeout(init,2200)}
+      }
+      document.getElementById('pct').innerText=Math.max(0,Math.min(100,Math.floor((car.x-150)/(fin-150)*100)))+'%';
     }
-    ctx.clearRect(0,0,c.width,c.height);ctx.save();ctx.translate(-car.x+c.width*.28,0);
-    ctx.fillStyle='#5d4037';ctx.beginPath();ctx.moveTo(car.x-400,c.height+200);
-    for(let x=Math.floor(car.x-400);x<car.x+c.width+100;x+=8)ctx.lineTo(x,gy(x));
-    ctx.lineTo(car.x+c.width+100,c.height+200);ctx.fill();
-    ctx.strokeStyle='#43a047';ctx.lineWidth=8;ctx.beginPath();
-    for(let x=Math.floor(car.x-400);x<car.x+c.width+100;x+=8){const y=gy(x);if(y>900)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke();
-    const fy=gy(cfg.fin);ctx.fillStyle='#222';ctx.fillRect(cfg.fin,fy-110,8,110);ctx.fillStyle='#00e676';ctx.fillRect(cfg.fin+8,fy-110,55,35);
-    ctx.save();ctx.translate(car.x,car.y);ctx.rotate(car.a);
-    ctx.fillStyle='#ff3d00';ctx.fillRect(-34,-22,68,22);ctx.fillStyle='#263238';ctx.fillRect(-14,-34,30,14);
-    [-22,22].forEach(wx=>{ctx.save();ctx.translate(wx,11);ctx.rotate(spin);ctx.fillStyle='#1a1a1a';ctx.beginPath();ctx.arc(0,0,15,0,7);ctx.fill();ctx.strokeStyle='#ff9800';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-10,0);ctx.lineTo(10,0);ctx.moveTo(0,-10);ctx.lineTo(0,10);ctx.stroke();ctx.restore()});
-    ctx.restore();ctx.restore();requestAnimationFrame(loop);
+
+    ctx.clearRect(0,0,c.width,c.height);
+    ctx.save();
+    ctx.translate(-car.x+c.width*.28,0);
+
+    ctx.fillStyle='#8d6e63';
+    ctx.beginPath();
+    ctx.moveTo(car.x-400,c.height+200);
+    for(let x=Math.floor(car.x-400);x<car.x+c.width+100;x+=10)ctx.lineTo(x,ground(x,lvl));
+    ctx.lineTo(car.x+c.width+100,c.height+200);
+    ctx.fill();
+
+    ctx.lineWidth=10;
+    for(let x=Math.floor(car.x-400);x<car.x+c.width+100;x+=10){
+      const y1=ground(x,lvl),y2=ground(x+10,lvl);
+      if(y1>900||y2>900)continue;
+      const isBridge=(lvl===4&&((x>800&&x<1350)||(x>1650&&x<2200)))||(lvl===6&&x>1800&&x<2450);
+      ctx.strokeStyle=isBridge?'#f39c12':'#2ecc71';
+      ctx.beginPath();ctx.moveTo(x,y1);ctx.lineTo(x+10,y2);ctx.stroke();
+    }
+
+    const fy=ground(fin,lvl);
+    ctx.fillStyle='#2f3542';ctx.fillRect(fin,fy-120,10,120);
+    for(let r=0;r<4;r++)for(let col=0;col<6;col++){
+      ctx.fillStyle=(r+col)%2?'#fff':'#111';
+      ctx.fillRect(fin+10+col*10,fy-120+r*10,10,10);
+    }
+
+    ctx.save();
+    ctx.translate(car.x,car.y);
+    ctx.rotate(car.a);
+    ctx.strokeStyle='#bdc3c7';ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(-20,0);ctx.lineTo(-24,13);ctx.moveTo(20,0);ctx.lineTo(24,13);ctx.stroke();
+    ctx.fillStyle='#ff3f34';ctx.fillRect(-34,-20,68,20);
+    ctx.fillStyle='#ff5e57';ctx.fillRect(-16,-34,32,15);
+    ctx.fillStyle='#d2dae2';ctx.fillRect(-10,-30,20,9);
+    [-24,24].forEach(wx=>{
+      ctx.save();ctx.translate(wx,13);ctx.rotate(spin);
+      ctx.fillStyle='#1e272e';ctx.beginPath();ctx.arc(0,0,16,0,7);ctx.fill();
+      ctx.fillStyle='#ffa801';ctx.beginPath();ctx.arc(0,0,6,0,7);ctx.fill();
+      ctx.strokeStyle='#485460';ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(-12,0);ctx.lineTo(12,0);ctx.moveTo(0,-12);ctx.lineTo(0,12);ctx.stroke();
+      ctx.restore();
+    });
+    ctx.restore();
+    ctx.restore();
+    requestAnimationFrame(loop);
   }
   init();loop();
 }
